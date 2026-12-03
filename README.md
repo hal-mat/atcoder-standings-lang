@@ -4,18 +4,20 @@ AtCoder の順位表を見やすくする [Tampermonkey](https://www.tampermonke
 
 | スクリプト | できること | インストール |
 | --- | --- | --- |
-| [atcoder-standings-lang](#atcoder-standings-lang-1) | ユーザー名の横によく使う言語を出します。このコンテストに提出のないユーザーには、代わりに最後に参加したコンテストの日付を出します | [atcoder-standings-lang.user.js](https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-lang.user.js) |
-| [atcoder-standings-x-name](#atcoder-standings-x-name) | プロフィールに X（Twitter）の ID を載せているユーザーは、AtCoder のユーザー名の代わりに X の ID（`@…`）を出します | [atcoder-standings-x-name.user.js](https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-x-name.user.js) |
+| [atcoder-standings-lang](#atcoder-standings-lang-1) | ユーザー名の横によく使う言語を出します。このコンテストに提出のないユーザーには、代わりに最後に参加したコンテストの日付を出します | [Greasy Fork](https://greasyfork.org/ja/scripts/608791) / [GitHub](https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-lang.user.js) |
+| [atcoder-standings-x-name](#atcoder-standings-x-name) | プロフィールに X（Twitter）の ID を載せているユーザーは、AtCoder のユーザー名の代わりに X の ID（`@…`）を出します | [GitHub](https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-x-name.user.js) |
 
 atcoder-standings-lang は、[uesugi6111 さんのスクリプト](https://github.com/uesugi6111/atcoder-standings-lang)を [iilj さんがユーザースクリプトにしたもの](https://greasyfork.org/ja/scripts/415894)（Greasy Fork、2020.11.12.0）が動かなくなったので、今の [AtCoder Problems](https://kenkoooo.com/atcoder/) の API で動くように直した fork です。
 
 ## 導入
 
 1. ブラウザーに [Tampermonkey](https://www.tampermonkey.net/) を入れます。
-2. 上の表の「インストール」のリンクを開き、Tampermonkey の画面で「インストール」を押します。
+2. 上の表の「Greasy Fork」を開いて「スクリプトをインストール」を押すか、「GitHub」を開きます。Tampermonkey のインストール画面が出たら「インストール」を押します。
 3. Greasy Fork の旧版の atcoder-standings-lang を入れている場合は、Tampermonkey のダッシュボードで旧版を無効にするか削除します。旧版とは名前空間が違うので両方が動き、旧版の `/undefined` も出たままになります。
 
 Chrome / Edge では、拡張機能の詳細画面で「ユーザースクリプトを許可」をオンにします。ブラウザーのバージョンによって設定の場所が違うので、[Tampermonkey の案内](https://www.tampermonkey.net/faq.php#Q209)を確認してください。
+
+新しい版が出ると、Tampermonkey が自動で確認して更新します。Greasy Fork から入れた場合は Greasy Fork から、GitHub から入れた場合は GitHub から更新されます。どちらも同じスクリプトですが、Greasy Fork への反映は少し遅れることがあります。
 
 ## atcoder-standings-lang
 
