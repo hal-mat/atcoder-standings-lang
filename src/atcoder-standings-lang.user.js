@@ -10,6 +10,7 @@
 // @downloadURL  https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-lang.user.js
 // @updateURL    https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-lang.user.js
 // @match        https://atcoder.jp/contests/*/standings*
+// @exclude      https://atcoder.jp/contests/*/standings/json*
 // @run-at       document-idle
 // @grant        none
 // @noframes
