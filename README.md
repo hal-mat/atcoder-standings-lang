@@ -1,18 +1,23 @@
 # atcoder-standings-lang
 
-AtCoder の順位表で、ユーザー名の横によく使う言語を表示する [Tampermonkey](https://www.tampermonkey.net/) 用のユーザースクリプトです。このコンテストに提出のないユーザーには、代わりに最後に参加したコンテストの日付を表示します。
+AtCoder の順位表を見やすくする [Tampermonkey](https://www.tampermonkey.net/) 用のユーザースクリプトです。2 つは別々に入れられます。
 
-[uesugi6111 さんのスクリプト](https://github.com/uesugi6111/atcoder-standings-lang)を [iilj さんがユーザースクリプトにしたもの](https://greasyfork.org/ja/scripts/415894)（Greasy Fork、2020.11.12.0）が動かなくなったので、今の [AtCoder Problems](https://kenkoooo.com/atcoder/) の API で動くように直した fork です。
+| スクリプト | できること | インストール |
+| --- | --- | --- |
+| [atcoder-standings-lang](#atcoder-standings-lang-1) | ユーザー名の横によく使う言語を出します。このコンテストに提出のないユーザーには、代わりに最後に参加したコンテストの日付を出します | [atcoder-standings-lang.user.js](https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-lang.user.js) |
+| [atcoder-standings-x-name](#atcoder-standings-x-name) | プロフィールに X（Twitter）の ID を載せているユーザーは、AtCoder のユーザー名の代わりに X の ID（`@…`）を出します | [atcoder-standings-x-name.user.js](https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-x-name.user.js) |
+
+atcoder-standings-lang は、[uesugi6111 さんのスクリプト](https://github.com/uesugi6111/atcoder-standings-lang)を [iilj さんがユーザースクリプトにしたもの](https://greasyfork.org/ja/scripts/415894)（Greasy Fork、2020.11.12.0）が動かなくなったので、今の [AtCoder Problems](https://kenkoooo.com/atcoder/) の API で動くように直した fork です。
 
 ## 導入
 
 1. ブラウザーに [Tampermonkey](https://www.tampermonkey.net/) を入れます。
-2. [atcoder-standings-lang.user.js](https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-lang.user.js) を開き、Tampermonkey の画面で「インストール」を押します。
-3. Greasy Fork の旧版を入れている場合は、Tampermonkey のダッシュボードで旧版を無効にするか削除します。旧版とは名前空間が違うので両方が動き、旧版の `/undefined` も出たままになります。
+2. 上の表の「インストール」のリンクを開き、Tampermonkey の画面で「インストール」を押します。
+3. Greasy Fork の旧版の atcoder-standings-lang を入れている場合は、Tampermonkey のダッシュボードで旧版を無効にするか削除します。旧版とは名前空間が違うので両方が動き、旧版の `/undefined` も出たままになります。
 
 Chrome / Edge では、拡張機能の詳細画面で「ユーザースクリプトを許可」をオンにします。ブラウザーのバージョンによって設定の場所が違うので、[Tampermonkey の案内](https://www.tampermonkey.net/faq.php#Q209)を確認してください。
 
-## 表示
+## atcoder-standings-lang
 
 ### 言語
 
@@ -36,18 +41,18 @@ Chrome / Edge では、拡張機能の詳細画面で「ユーザースクリプ
 - 取得中は `…`、取得できなかったときは `?` を出します。`?` は 1 分たつと取り直します。
 - 英語表示（`?lang=en`）にも対応しています。
 
-## AtCoder Problems と AtCoder への負荷
+### AtCoder Problems と AtCoder への負荷
 
 AtCoder Problems の API は「1 秒以上空けてアクセスする」決まりです（[API の説明](https://github.com/kenkoooo/AtCoderProblems/blob/master/doc/api.md)）。AtCoder のコンテスト成績も同じ間隔で取ります。
 
 - 1 件ずつ取り、応答が返ってから 1.1 秒空けて次を取ります。AtCoder Problems は応答に 2 秒ほどかかるので、初めて開いた順位表の言語は 1 人あたり約 3 秒ずつ埋まっていきます。
 - 提出のないユーザーは言語を取らず、AtCoder のコンテスト成績（`https://atcoder.jp/users/…/history/json`）をアルゴとヒューリスティックの 2 件取ります。
-- 順位表を複数のタブで開いていても、タブ同士で順番を合わせて 1 件ずつ取ります。
+- 順位表を複数のタブで開いていても、タブ同士で順番を合わせて 1 件ずつ取ります。AtCoder へのリクエストは、atcoder-standings-x-name とも順番を合わせます。
 - 画面に見えている行と、その上下 1 画面分の行だけ取ります。1000 件表示にしても、スクロールしていない行は取りません。
 - タブが裏にあるあいだは取りません。
 - 取った結果はブラウザー（atcoder.jp の localStorage）に保存し、どの順位表でも使い回します。言語は 7 日間（AC が 1 問もないユーザーは 1 日）、最後に参加したコンテストは 1 日使い回します。保存するのはそれぞれ最大 5000 人分です。
 
-## 設定
+### 設定
 
 スクリプト冒頭の定数で変えられます。
 
@@ -62,7 +67,7 @@ AtCoder Problems の API は「1 秒以上空けてアクセスする」決ま�
 
 書き換えても、Tampermonkey が新しい版に更新すると元に戻ります。書き換えたまま使うときは、Tampermonkey のスクリプト設定で自動更新を切ってください。
 
-## 旧版が動かなくなった理由
+### 旧版が動かなくなった理由
 
 旧版は、AtCoder Problems の `https://kenkoooo.com/atcoder/resources/lang.json` を 1 回取って表示していました。
 
@@ -72,6 +77,30 @@ AtCoder Problems の API は「1 秒以上空けてアクセスする」決ま�
 
 この版は、ユーザーごとの API `https://kenkoooo.com/atcoder/atcoder-api/v3/user/language_rank?user=…` から取ります。
 
+## atcoder-standings-x-name
+
+### 表示
+
+- AtCoder のプロフィールに「X(Twitter) ID」を載せているユーザーは、順位表の名前を `@ID` に置き換えます。名前の色と太さ、リンク先（AtCoder のプロフィール）はそのままです。
+- マウスを重ねると、AtCoder のユーザー名を出します。
+- 出すのは AtCoder に登録された X の ID（`@` から始まるユーザー名）です。X の表示名は X にログインしないと取れないので出しません。
+- X の ID を載せていないユーザーと、まだ取得していないユーザーは、AtCoder のユーザー名のままです。
+- `@ID` は CSS で出しているので、ページ内検索（Ctrl+F）やコピーでは拾えません。ユーザーを探すときは、順位表の「カスタマイズ」で AtCoder のユーザー名で絞り込んでください。
+- リンクの文字や、リンク内で最初の `span` の文字は AtCoder のユーザー名のままにしています。そこからユーザーを読む ac-predictor などのスクリプトと一緒に使えます。
+
+### AtCoder への負荷
+
+- X の ID は AtCoder のプロフィールページにしか載っていないので、1 人につきプロフィールページを 1 回取ります。
+- 1 件ずつ取り、応答が返ってから 1.1 秒空けて次を取ります。atcoder-standings-lang と一緒に入れていても、AtCoder へは 2 つ合わせて 1 件ずつ取ります。別のタブとも順番を合わせます。
+- 画面に見えている行と、その上下 1 画面分の行だけ取ります。タブが裏にあるあいだは取りません。
+- 取った結果はブラウザー（atcoder.jp の localStorage）に 7 日間保存し、どの順位表でも使い回します。保存するのは最大 5000 人分です。
+
+### 設定
+
+| 定数 | 既定値 | 内容 |
+| --- | --- | --- |
+| `CACHE_TTL` | 7 日 | 取得した X の ID を使い回す期間 |
+
 ## 由来
 
 - [uesugi6111](https://github.com/uesugi6111/atcoder-standings-lang) さん: 元のスクリプト（開発者ツールのコンソールに貼りつけて使う版）
@@ -80,4 +109,5 @@ AtCoder Problems の API は「1 秒以上空けてアクセスする」決ま�
 
 ## ライセンス
 
-元のリポジトリにライセンスの記載がないため、この fork でもライセンスは付けていません。
+- atcoder-standings-lang: 元のリポジトリにライセンスの記載がないため、この fork でもライセンスは付けていません。
+- atcoder-standings-x-name: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
