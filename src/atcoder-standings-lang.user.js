@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         atcoder-standings-lang
 // @namespace    https://github.com/hal-mat/atcoder-standings-lang
-// @version      2026.12.3.1
+// @version      2026.12.3.2
 // @description  AtCoder の順位表で、ユーザー名の横によく使う言語（AC した問題数の多い順）を表示します。このコンテストに提出のないユーザーには、最後に参加したコンテストの日付を表示します。uesugi6111 さん作、iilj さん改良のスクリプトを、今の AtCoder Problems で動くように直した版です。
 // @description:en Shows each user's most-used languages (by accepted problems on AtCoder Problems) next to their name on AtCoder standings, and the last contest date for users with no submissions in the contest.
 // @author       hal-mat (original: uesugi6111, iilj)
@@ -251,10 +251,12 @@
         return contests;
     };
 
+    // 取得先ごとの Web Lock で、別のタブとも順番を合わせます。AtCoder の分は atcoder-standings-x-name と同じ名前にして、
+    // 両方を入れていても AtCoder へは 1 件ずつ取ります。
     /** @type {Record<Kind, { store: ReturnType<typeof createStore>, fetchData: (userId: string) => Promise<unknown>, lock: string }>} */
     const JOBS = {
         lang: { store: languageStore, fetchData: fetchLanguages, lock: 'atcoder-standings-lang:api' },
-        last: { store: historyStore, fetchData: fetchLastContests, lock: 'atcoder-standings-lang:history' },
+        last: { store: historyStore, fetchData: fetchLastContests, lock: 'atcoder-userscripts:atcoder.jp' },
     };
 
     /** @type {(anchor: HTMLAnchorElement) => string | null} */
