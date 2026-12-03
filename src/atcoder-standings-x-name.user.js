@@ -149,12 +149,11 @@
             if (xName === null) xName = document.createElement(NAME_TAG);
             if (xName.previousElementSibling !== nameSpan) nameSpan.after(xName);
             // レーティングの色は、AtCoder がユーザー名の span に付けた class と style をそのまま写します。
+            // 太字は span にだけ当たる CSS なので、計算後の太さも写します。
             if (xName.className !== nameSpan.className) xName.className = nameSpan.className;
-            const style = nameSpan.getAttribute('style');
-            if (xName.getAttribute('style') !== style) {
-                if (style === null) xName.removeAttribute('style');
-                else xName.setAttribute('style', style);
-            }
+            const style = [nameSpan.getAttribute('style'), `font-weight: ${getComputedStyle(nameSpan).fontWeight}`]
+                .filter(Boolean).join('; ');
+            if (xName.getAttribute('style') !== style) xName.setAttribute('style', style);
             if (xName.dataset.xName !== `@${xId}`) xName.dataset.xName = `@${xId}`;
             if (xName.title !== `AtCoder: ${userId}`) xName.title = `AtCoder: ${userId}`;
             if (!nameSpan.hasAttribute(HIDDEN_ATTR)) nameSpan.setAttribute(HIDDEN_ATTR, '');
