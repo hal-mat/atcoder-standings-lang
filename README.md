@@ -109,5 +109,4 @@ AtCoder Problems の API は「1 秒以上空けてアクセスする」決ま�
 
 ## ライセンス
 
-- atcoder-standings-lang: 元のリポジトリにライセンスの記載がないため、この fork でもライセンスは付けていません。
-- atcoder-standings-x-name: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+2 つのスクリプトとも [Apache License 2.0](LICENSE) です。atcoder-standings-lang は、ライセンスの記載がない元のスクリプトから書き直したもので、元のコードは `// ==UserScript==` などの定型の数行しか残っていません。

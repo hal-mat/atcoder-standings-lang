@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         atcoder-standings-lang
 // @namespace    https://github.com/hal-mat/atcoder-standings-lang
-// @version      2026.12.3.2
+// @version      2026.12.3.3
 // @description  AtCoder の順位表で、ユーザー名の横によく使う言語（AC した問題数の多い順）を表示します。このコンテストに提出のないユーザーには、最後に参加したコンテストの日付を表示します。uesugi6111 さん作、iilj さん改良のスクリプトを、今の AtCoder Problems で動くように直した版です。
 // @description:en Shows each user's most-used languages (by accepted problems on AtCoder Problems) next to their name on AtCoder standings, and the last contest date for users with no submissions in the contest.
 // @author       hal-mat (original: uesugi6111, iilj)
+// @license      Apache-2.0
 // @homepageURL  https://github.com/hal-mat/atcoder-standings-lang
 // @supportURL   https://github.com/hal-mat/atcoder-standings-lang/issues
 // @downloadURL  https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-lang.user.js
