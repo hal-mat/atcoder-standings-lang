@@ -68,7 +68,7 @@
         neverCompeted: 'Never competed',
         lastContests: 'Last contests (no submissions in this contest)',
         noContests: 'No contest history',
-        contestLine: (type, name, date) => `${{ algo: 'Algorithm', heuristic: 'Heuristic' }[type] ?? type}: ${name} (${date})`,
+        contestLine: (type, name, date) => `${{ algo: 'Algorithm', heuristic: 'Heuristic' }[type] ?? type} ${date}: ${name}`,
         loadingHistory: 'Loading contest history from AtCoder',
         historyError: 'Could not load from AtCoder. Will retry later.',
     } : {
@@ -80,7 +80,7 @@
         neverCompeted: '参加歴なし',
         lastContests: '最後に参加したコンテスト（このコンテストは提出なし）',
         noContests: 'コンテストに参加したことはありません',
-        contestLine: (type, name, date) => `${{ algo: 'アルゴ', heuristic: 'ヒューリスティック' }[type] ?? type}: ${name}（${date}）`,
+        contestLine: (type, name, date) => `${{ algo: 'アルゴ', heuristic: 'ヒューリスティック' }[type] ?? type} ${date}: ${name}`,
         loadingHistory: 'AtCoder からコンテスト成績を取得しています',
         historyError: 'AtCoder から取得できませんでした。しばらくしてから取り直します',
     };
