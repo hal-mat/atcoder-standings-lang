@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         atcoder-standings-lang
 // @namespace    https://github.com/hal-mat/atcoder-standings-lang
-// @version      2026.12.3.0
-// @description  AtCoder の順位表で、ユーザー名の横によく使う言語（AC した問題数の多い順）を表示します。uesugi6111 さん作、iilj さん改良のスクリプトを、今の AtCoder Problems で動くように直した版です。
-// @description:en Shows each user's most-used languages (by accepted problems on AtCoder Problems) next to their name on AtCoder standings.
+// @version      2026.12.3.1
+// @description  AtCoder の順位表で、ユーザー名の横によく使う言語（AC した問題数の多い順）を表示します。このコンテストに提出のないユーザーには、最後に参加したコンテストの日付を表示します。uesugi6111 さん作、iilj さん改良のスクリプトを、今の AtCoder Problems で動くように直した版です。
+// @description:en Shows each user's most-used languages (by accepted problems on AtCoder Problems) next to their name on AtCoder standings, and the last contest date for users with no submissions in the contest.
 // @author       hal-mat (original: uesugi6111, iilj)
 // @homepageURL  https://github.com/hal-mat/atcoder-standings-lang
 // @supportURL   https://github.com/hal-mat/atcoder-standings-lang/issues
@@ -21,9 +21,10 @@
  * @typedef {[string, number]} LanguageCount
  */
 /**
- * 取得した時刻と、AtCoder Problems が返した言語ごとの AC 問題数
- * @typedef {[number, LanguageCount[]]} CacheEntry
+ * コンテストの種類（algo / heuristic）、終了時刻、コンテスト名、英語のコンテスト名
+ * @typedef {[string, string, string, string]} LastContest
  */
+/** @typedef {'lang' | 'last'} Kind 言語を出すか、最後に参加したコンテストを出すか */
 
 (() => {
     'use strict';
@@ -34,35 +35,54 @@
     const MIN_RATIO = 0.1;
     // 名前の横には出さない言語です（マウスを重ねたときの一覧には出ます）。Text は出力だけを提出する問題で使われます。
     const HIDDEN_LANGUAGES = ['Text'];
+    // このコンテストに提出が 1 件もないユーザー（「お気に入りのみ表示」で足される未参加のお気に入りを含む）には、
+    // 言語の代わりに、最後に参加したコンテストの日付を出します。false にすると全員に言語を出します。
+    const SHOW_LAST_CONTEST = true;
     // 取得した言語を使い回す期間です。AC が 1 問もないユーザーは早めに取り直します。
     const CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
     const EMPTY_CACHE_TTL = 24 * 60 * 60 * 1000;
+    // 最後に参加したコンテストを使い回す期間です。
+    const LAST_CONTEST_TTL = 24 * 60 * 60 * 1000;
 
     // 旧版が使っていた resources/lang.json は非推奨になり、各言語の上位 1000 人しか載らなくなったので、ユーザーごとの API を使います。
-    const API_URL = 'https://kenkoooo.com/atcoder/atcoder-api/v3/user/language_rank?user=';
-    // AtCoder Problems の API は「1 秒以上空けてアクセスする」決まりです。
+    const LANGUAGE_API_URL = 'https://kenkoooo.com/atcoder/atcoder-api/v3/user/language_rank?user=';
+    // AtCoder Problems の API は「1 秒以上空けてアクセスする」決まりです。AtCoder のコンテスト成績も同じ間隔で取ります。
     const REQUEST_INTERVAL = 1100;
     const RETRY_DELAY = 60 * 1000;
     // 見えている行の上下、画面いくつ分の行まで先に取得するか。
     const PREFETCH_SCREENS = 1;
-    const STORAGE_KEY = 'atcoder-standings-lang';
     const MAX_CACHED_USERS = 5000;
     const MAX_TOOLTIP_LINES = 20;
-    const LOCK_NAME = 'atcoder-standings-lang:api';
+    const CONTEST_TYPES = ['algo', 'heuristic'];
     const LABEL_CLASS = 'atcoder-standings-lang';
     const TOOLTIP_CLASS = 'atcoder-standings-lang-tooltip';
     const USER_PATH = /^\/users\/([^/]+)\/?$/;
 
-    const TEXT = window.LANG === 'en' ? {
-        header: 'Accepted problems (AtCoder Problems)',
-        pending: 'Loading languages from AtCoder Problems',
-        error: 'Could not load from AtCoder Problems. Will retry later.',
+    const EN = window.LANG === 'en';
+    const TEXT = EN ? {
+        languages: 'Accepted problems (AtCoder Problems)',
+        loadingLanguages: 'Loading languages from AtCoder Problems',
+        languagesError: 'Could not load from AtCoder Problems. Will retry later.',
         more: (n) => `and ${n} more`,
+        lastCompeted: 'Last competed',
+        neverCompeted: 'Never competed',
+        lastContests: 'Last contests (no submissions in this contest)',
+        noContests: 'No contest history',
+        contestLine: (type, name, date) => `${{ algo: 'Algorithm', heuristic: 'Heuristic' }[type] ?? type}: ${name} (${date})`,
+        loadingHistory: 'Loading contest history from AtCoder',
+        historyError: 'Could not load from AtCoder. Will retry later.',
     } : {
-        header: 'AC した問題数（AtCoder Problems）',
-        pending: 'AtCoder Problems から言語を取得しています',
-        error: 'AtCoder Problems から取得できませんでした。しばらくしてから取り直します',
+        languages: 'AC した問題数（AtCoder Problems）',
+        loadingLanguages: 'AtCoder Problems から言語を取得しています',
+        languagesError: 'AtCoder Problems から取得できませんでした。しばらくしてから取り直します',
         more: (n) => `ほか ${n} 言語`,
+        lastCompeted: '最終参加',
+        neverCompeted: '参加歴なし',
+        lastContests: '最後に参加したコンテスト（このコンテストは提出なし）',
+        noContests: 'コンテストに参加したことはありません',
+        contestLine: (type, name, date) => `${{ algo: 'アルゴ', heuristic: 'ヒューリスティック' }[type] ?? type}: ${name}（${date}）`,
+        loadingHistory: 'AtCoder からコンテスト成績を取得しています',
+        historyError: 'AtCoder から取得できませんでした。しばらくしてから取り直します',
     };
 
     // AtCoder Problems は言語名から「(GCC 12.2)」などを除いた名前で数えますが、"C# 11." "Ruby 3." のように版の数字が残る名前や、
@@ -98,54 +118,143 @@
         return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     };
 
-    /** @type {(entry: CacheEntry | undefined) => boolean} */
-    const isFresh = (entry) => entry !== undefined
-        && Date.now() - entry[0] < (entry[1].length > 0 ? CACHE_TTL : EMPTY_CACHE_TTL);
+    /** @type {(contests: LastContest[]) => LastContest | null} */
+    const latestContest = (contests) => contests.reduce(
+        (latest, contest) => (latest === null || Date.parse(contest[1]) > Date.parse(latest[1]) ? contest : latest), null);
 
-    /** @type {(value: unknown) => boolean} */
-    const isCacheEntry = (value) => Array.isArray(value) && Number.isFinite(value[0]) && Array.isArray(value[1])
-        && value[1].every((item) => Array.isArray(item) && typeof item[0] === 'string' && Number.isFinite(item[1]));
+    const dateFormat = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' });
+    /** @type {(time: string) => string} */
+    const formatDate = (time) => dateFormat.format(new Date(time));
 
-    /** @type {() => Record<string, CacheEntry>} */
-    const readStorage = () => {
-        /** @type {Record<string, CacheEntry>} */
-        const users = {};
-        try {
-            const data = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-            if (data?.version === 1 && data.users && typeof data.users === 'object') {
-                for (const [key, entry] of Object.entries(data.users)) {
-                    if (isCacheEntry(entry)) users[key] = entry;
+    /**
+     * 取得した結果をユーザーごとに [取得した時刻, 中身] の形で localStorage に保存します。別のタブが保存した分も読み直して使います。
+     * @param {string} storageKey
+     * @param {(data: unknown) => boolean} isData 中身の形が正しいか
+     * @param {(data: any) => number} ttlOf 中身を使い回す期間
+     */
+    const createStore = (storageKey, isData, ttlOf) => {
+        // このタブで取得した分です。保存に失敗しても、同じユーザーを取り直し続けないよう手元にも持っておきます。
+        /** @type {Map<string, [number, any]>} */
+        const fetchedHere = new Map();
+        /** @type {Record<string, [number, any]>} */
+        let entries = {};
+
+        const read = () => {
+            /** @type {Record<string, [number, any]>} */
+            const result = {};
+            try {
+                const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+                if (saved?.version === 1 && saved.users && typeof saved.users === 'object') {
+                    for (const [key, entry] of Object.entries(saved.users)) {
+                        if (Array.isArray(entry) && Number.isFinite(entry[0]) && isData(entry[1])) result[key] = entry;
+                    }
                 }
+            } catch {
+                // 壊れていれば作り直す
             }
-        } catch {
-            // 壊れていれば作り直す
-        }
-        return users;
+            return result;
+        };
+
+        const reload = () => {
+            entries = read();
+            for (const [key, entry] of fetchedHere) {
+                if (!(entries[key]?.[0] >= entry[0])) entries[key] = entry;
+            }
+        };
+
+        const write = () => {
+            const keys = Object.keys(entries);
+            if (keys.length > MAX_CACHED_USERS) {
+                keys.sort((a, b) => entries[a][0] - entries[b][0]);
+                for (const key of keys.slice(0, keys.length - MAX_CACHED_USERS)) delete entries[key];
+            }
+            try {
+                localStorage.setItem(storageKey, JSON.stringify({ version: 1, users: entries }));
+            } catch (e) {
+                console.warn('[atcoder-standings-lang] 取得した結果を保存できませんでした', e);
+            }
+        };
+
+        reload();
+        return {
+            storageKey,
+            reload,
+            /** @type {(key: string) => any} */
+            get: (key) => entries[key]?.[1],
+            /** @type {(key: string) => number | undefined} */
+            fetchedAt: (key) => entries[key]?.[0],
+            /** @type {(key: string) => boolean} */
+            isFresh: (key) => entries[key] !== undefined && Date.now() - entries[key][0] < ttlOf(entries[key][1]),
+            /** @type {(key: string, data: any) => void} */
+            put: (key, data) => {
+                fetchedHere.set(key, [Date.now(), data]);
+                reload();
+                write();
+            },
+        };
     };
 
-    // このタブで取得した分です。保存に失敗しても、同じユーザーを取り直し続けないよう手元にも持っておきます。
-    /** @type {Map<string, CacheEntry>} */
-    const fetchedHere = new Map();
-    /** @type {Record<string, CacheEntry>} */
-    let cache = {};
-    const reloadCache = () => {
-        cache = readStorage();
-        for (const [key, entry] of fetchedHere) {
-            if (!(cache[key]?.[0] >= entry[0])) cache[key] = entry;
+    const languageStore = createStore(
+        'atcoder-standings-lang',
+        (data) => Array.isArray(data)
+            && data.every((item) => Array.isArray(item) && typeof item[0] === 'string' && Number.isFinite(item[1])),
+        (languages) => (languages.length > 0 ? CACHE_TTL : EMPTY_CACHE_TTL),
+    );
+    const historyStore = createStore(
+        'atcoder-standings-lang:last-contest',
+        (data) => Array.isArray(data)
+            && data.every((item) => Array.isArray(item) && item.length === 4 && item.every((v) => typeof v === 'string')),
+        () => LAST_CONTEST_TTL,
+    );
+
+    /** @type {Map<string, number>} 取得に失敗した「種類:ユーザー」と、その時刻 */
+    const failedAt = new Map();
+    let pausedUntil = 0;
+
+    /** @type {(ms: number) => Promise<void>} */
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    /** @type {(url: string) => Promise<unknown>} */
+    const fetchJson = async (url) => {
+        const res = await fetch(url);
+        if (!res.ok) {
+            if (res.status === 429 || res.status >= 500) pausedUntil = Date.now() + RETRY_DELAY;
+            throw new Error(`HTTP ${res.status}`);
         }
+        return res.json();
     };
 
-    const writeStorage = () => {
-        const keys = Object.keys(cache);
-        if (keys.length > MAX_CACHED_USERS) {
-            keys.sort((a, b) => cache[a][0] - cache[b][0]);
-            for (const key of keys.slice(0, keys.length - MAX_CACHED_USERS)) delete cache[key];
+    /** @type {(userId: string) => Promise<LanguageCount[]>} */
+    const fetchLanguages = async (userId) => {
+        const json = await fetchJson(LANGUAGE_API_URL + encodeURIComponent(userId));
+        if (!Array.isArray(json)) throw new Error('Unexpected response');
+        return json
+            .filter((item) => typeof item?.language === 'string' && Number.isFinite(item.count) && item.count > 0)
+            .map((item) => [item.language, item.count]);
+    };
+
+    /** @type {(userId: string) => Promise<LastContest[]>} アルゴとヒューリスティックの成績を順に取り、それぞれ最後のコンテストを返します。 */
+    const fetchLastContests = async (userId) => {
+        /** @type {LastContest[]} */
+        const contests = [];
+        for (const [i, type] of CONTEST_TYPES.entries()) {
+            if (i > 0) await sleep(REQUEST_INTERVAL);
+            const history = await fetchJson(`/users/${encodeURIComponent(userId)}/history/json?contestType=${type}`);
+            if (!Array.isArray(history)) throw new Error('Unexpected response');
+            let last = null;
+            for (const row of history) {
+                if (typeof row?.EndTime !== 'string' || Number.isNaN(Date.parse(row.EndTime))) continue;
+                if (last === null || Date.parse(row.EndTime) > Date.parse(last.EndTime)) last = row;
+            }
+            if (last !== null) contests.push([type, last.EndTime, String(last.ContestName ?? ''), String(last.ContestNameEn ?? '')]);
         }
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, users: cache }));
-        } catch (e) {
-            console.warn('[atcoder-standings-lang] 取得した言語を保存できませんでした', e);
-        }
+        return contests;
+    };
+
+    /** @type {Record<Kind, { store: ReturnType<typeof createStore>, fetchData: (userId: string) => Promise<unknown>, lock: string }>} */
+    const JOBS = {
+        lang: { store: languageStore, fetchData: fetchLanguages, lock: 'atcoder-standings-lang:api' },
+        last: { store: historyStore, fetchData: fetchLastContests, lock: 'atcoder-standings-lang:history' },
     };
 
     /** @type {(anchor: HTMLAnchorElement) => string | null} */
@@ -172,21 +281,56 @@
         return result;
     };
 
-    /** @type {Map<string, number>} 取得に失敗したユーザーと、その時刻 */
-    const failedAt = new Map();
+    // AtCoder の standings.js が作る Vue のデータから、このコンテストに提出のあるユーザーを集めます。
+    // 順位表には参加登録だけで提出のないユーザーも入り、「お気に入りのみ表示」では順位表にいないお気に入りが順位「-」の行として足されます。
+    let participantsSource = null;
+    /** @type {Set<string>} */
+    let participants = new Set();
+
+    /** @type {(anchor: HTMLAnchorElement, key: string) => boolean} */
+    const hasSubmitted = (anchor, key) => {
+        const data = window.vueStandings?.standings?.StandingsData;
+        if (!Array.isArray(data)) {
+            // データを読めないときは、順位が「-」の行だけを未参加とみなす
+            return anchor.closest('tr')?.querySelector('.standings-rank')?.textContent.trim() !== '-';
+        }
+        if (data !== participantsSource) {
+            participantsSource = data;
+            participants = new Set(data
+                .filter((row) => row?.TotalResult?.Count > 0)
+                .map((row) => String(row.UserScreenName).toLowerCase()));
+        }
+        return participants.has(key);
+    };
+
+    /** @type {(anchor: HTMLAnchorElement, key: string) => Kind} */
+    const kindOf = (anchor, key) => (SHOW_LAST_CONTEST && !hasSubmitted(anchor, key) ? 'last' : 'lang');
 
     /** @type {(text: string) => string} */
     const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     /** @type {(label: HTMLElement) => string[]} */
     const tooltipLines = (label) => {
-        if (label.dataset.aslState === 'error') return [TEXT.error];
-        const entry = cache[label.dataset.aslUser];
-        if (entry === undefined) return [TEXT.pending];
-        const languages = mergeLanguages(entry[1]);
-        const lines = languages.slice(0, MAX_TOOLTIP_LINES).map(([name, count]) => `${name} : ${count}`);
-        if (languages.length > MAX_TOOLTIP_LINES) lines.push(TEXT.more(languages.length - MAX_TOOLTIP_LINES));
-        return [TEXT.header, ...lines];
+        const { aslKind: kind, aslStatus: status, aslUser: key } = label.dataset;
+        if (kind === 'last') {
+            if (status === 'error') return [TEXT.historyError];
+            /** @type {LastContest[] | undefined} */
+            const contests = historyStore.get(key);
+            if (contests === undefined) return [TEXT.loadingHistory];
+            if (contests.length === 0) return [TEXT.noContests];
+            return [
+                TEXT.lastContests,
+                ...contests.map(([type, end, name, nameEn]) => TEXT.contestLine(type, (EN && nameEn) || name, formatDate(end))),
+            ];
+        }
+        if (status === 'error') return [TEXT.languagesError];
+        /** @type {LanguageCount[] | undefined} */
+        const languages = languageStore.get(key);
+        if (languages === undefined) return [TEXT.loadingLanguages];
+        const merged = mergeLanguages(languages);
+        const lines = merged.slice(0, MAX_TOOLTIP_LINES).map(([name, count]) => `${name} : ${count}`);
+        if (merged.length > MAX_TOOLTIP_LINES) lines.push(TEXT.more(merged.length - MAX_TOOLTIP_LINES));
+        return [TEXT.languages, ...lines];
     };
 
     // AtCoder の他のツールチップと同じ Bootstrap のものを使います。表の枠で切れないよう body に出します。
@@ -218,19 +362,20 @@
         if (useBootstrap) jq(label).tooltip('destroy');
     };
 
-    /** @type {(label: HTMLElement, entry: CacheEntry | undefined, state: string) => void} */
-    const fillLabel = (label, entry, state) => {
+    /** @type {(label: HTMLElement, kind: Kind, status: string, data: any) => void} */
+    const fillLabel = (label, kind, status, data) => {
         label.replaceChildren();
         label.hidden = false;
-        if (state === 'error') {
-            label.textContent = '?';
+        if (status !== 'ok') {
+            label.textContent = status === 'error' ? '?' : '…';
             return;
         }
-        if (entry === undefined) {
-            label.textContent = '…';
+        if (kind === 'last') {
+            const latest = latestContest(data);
+            label.textContent = latest === null ? TEXT.neverCompeted : `${TEXT.lastCompeted} ${formatDate(latest[1])}`;
             return;
         }
-        const shown = mergeLanguages(entry[1]).filter(([name]) => !HIDDEN_LANGUAGES.includes(name));
+        const shown = mergeLanguages(data).filter(([name]) => !HIDDEN_LANGUAGES.includes(name));
         if (shown.length === 0) {
             label.hidden = true;
             return;
@@ -274,8 +419,11 @@
         const owned = new Set();
         for (const [anchor, userId] of userAnchors()) {
             const key = userId.toLowerCase();
-            const entry = cache[key];
-            const state = entry !== undefined ? `ok:${entry[0]}` : failedAt.has(key) ? 'error' : 'pending';
+            const kind = kindOf(anchor, key);
+            const { store } = JOBS[kind];
+            const fetchedAt = store.fetchedAt(key);
+            const status = fetchedAt !== undefined ? 'ok' : failedAt.has(`${kind}:${key}`) ? 'error' : 'pending';
+            const state = `${kind}:${status}:${fetchedAt ?? ''}`;
             let label = findLabel(anchor);
             if (label === null) {
                 label = document.createElement('span');
@@ -286,8 +434,10 @@
             owned.add(label);
             if (label.dataset.aslUser === key && label.dataset.aslState === state) continue;
             label.dataset.aslUser = key;
+            label.dataset.aslKind = kind;
+            label.dataset.aslStatus = status;
             label.dataset.aslState = state;
-            fillLabel(label, entry, state);
+            fillLabel(label, kind, status, store.get(key));
         }
         for (const label of root.querySelectorAll(`.${LABEL_CLASS}`)) {
             if (owned.has(label)) continue;
@@ -297,68 +447,47 @@
         releaseRemovedTooltips(observer.takeRecords());
     };
 
-    /** @type {() => string | null} 見えている行を優先して、次に API から取るユーザーを選びます。 */
-    const nextUserToFetch = () => {
+    /** @type {() => { kind: Kind, userId: string } | null} 見えている行を優先して、次に取るユーザーと中身を選びます。 */
+    const nextJob = () => {
         const margin = window.innerHeight * PREFETCH_SCREENS;
         let nearby = null;
         for (const [anchor, userId] of userAnchors()) {
             const key = userId.toLowerCase();
-            if (isFresh(cache[key]) || Date.now() - (failedAt.get(key) ?? -Infinity) < RETRY_DELAY) continue;
+            const kind = kindOf(anchor, key);
+            if (JOBS[kind].store.isFresh(key) || Date.now() - (failedAt.get(`${kind}:${key}`) ?? -Infinity) < RETRY_DELAY) continue;
             const rect = anchor.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) continue;
             if (rect.bottom < -margin || rect.top > window.innerHeight + margin) continue;
-            if (rect.bottom >= 0 && rect.top <= window.innerHeight) return userId;
-            nearby ??= userId;
+            if (rect.bottom >= 0 && rect.top <= window.innerHeight) return { kind, userId };
+            nearby ??= { kind, userId };
         }
         return nearby;
     };
 
-    let pausedUntil = 0;
-
-    /** @type {(userId: string) => Promise<boolean>} API を呼んだときは true を返します。 */
-    const fetchLanguages = async (userId) => {
+    /** @type {(job: { kind: Kind, userId: string }) => Promise<void>} 別のタブとも順番を合わせ、1 件ずつ間を空けて取ります。 */
+    const runJob = ({ kind, userId }) => {
+        const { store, fetchData, lock } = JOBS[kind];
         const key = userId.toLowerCase();
-        reloadCache(); // 別のタブが先に取っていればそれを使う
-        if (isFresh(cache[key])) {
-            failedAt.delete(key);
-            render();
-            return false;
-        }
-        try {
-            const res = await fetch(API_URL + encodeURIComponent(userId));
-            if (!res.ok) {
-                if (res.status === 429 || res.status >= 500) pausedUntil = Date.now() + RETRY_DELAY;
-                throw new Error(`HTTP ${res.status}`);
-            }
-            const json = await res.json();
-            if (!Array.isArray(json)) throw new Error('Unexpected response');
-            /** @type {LanguageCount[]} */
-            const languages = json
-                .filter((item) => typeof item?.language === 'string' && Number.isFinite(item.count) && item.count > 0)
-                .map((item) => [item.language, item.count]);
-            fetchedHere.set(key, [Date.now(), languages]);
-            reloadCache();
-            writeStorage();
-            failedAt.delete(key);
-        } catch (e) {
-            // fetch 自体の失敗（TypeError）は通信できない状態なので、しばらく誰の分も取りに行かない
-            if (e instanceof TypeError) pausedUntil = Date.now() + RETRY_DELAY;
-            failedAt.set(key, Date.now());
-            console.warn(`[atcoder-standings-lang] ${userId} の言語を取得できませんでした`, e);
-        }
-        render();
-        return true;
-    };
-
-    /** @type {(ms: number) => Promise<void>} */
-    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-    /** @type {(userId: string) => Promise<void>} 別のタブとも順番を合わせ、API を 1 件ずつ間を空けて呼びます。 */
-    const requestInTurn = (userId) => {
         const task = async () => {
-            if (await fetchLanguages(userId)) await sleep(REQUEST_INTERVAL);
+            store.reload(); // 別のタブが先に取っていればそれを使う
+            if (store.isFresh(key)) {
+                failedAt.delete(`${kind}:${key}`);
+                render();
+                return;
+            }
+            try {
+                store.put(key, await fetchData(userId));
+                failedAt.delete(`${kind}:${key}`);
+            } catch (e) {
+                // fetch 自体の失敗（TypeError）は通信できない状態なので、しばらく誰の分も取りに行かない
+                if (e instanceof TypeError) pausedUntil = Date.now() + RETRY_DELAY;
+                failedAt.set(`${kind}:${key}`, Date.now());
+                console.warn(`[atcoder-standings-lang] ${userId} の${kind === 'lang' ? '言語' : 'コンテスト成績'}を取得できませんでした`, e);
+            }
+            render();
+            await sleep(REQUEST_INTERVAL);
         };
-        return navigator.locks ? navigator.locks.request(LOCK_NAME, task) : task();
+        return navigator.locks ? navigator.locks.request(lock, task) : task();
     };
 
     let pumping = false;
@@ -374,9 +503,9 @@
                     resumeTimer = setTimeout(pump, wait);
                     break;
                 }
-                const userId = nextUserToFetch();
-                if (userId === null) break;
-                await requestInTurn(userId);
+                const job = nextJob();
+                if (job === null) break;
+                await runJob(job);
             }
         } finally {
             pumping = false;
@@ -412,18 +541,19 @@
     style.textContent = `
         .${LABEL_CLASS} { margin-left: 0.4em; font-size: 12px; opacity: 0.75; white-space: nowrap; cursor: default; }
         .${LABEL_CLASS} small { font-size: 10px; }
-        .${LABEL_CLASS}[data-asl-state="pending"], .${LABEL_CLASS}[data-asl-state="error"] { opacity: 0.4; }
-        .${TOOLTIP_CLASS} .tooltip-inner { max-width: 280px; text-align: left; }
+        .${LABEL_CLASS}[data-asl-status="pending"], .${LABEL_CLASS}[data-asl-status="error"] { opacity: 0.4; }
+        .${TOOLTIP_CLASS} .tooltip-inner { max-width: 320px; text-align: left; }
     `;
     document.head.append(style);
 
-    reloadCache();
-    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+    // 提出の有無は Vue のデータで判定するので、開催中の取り直しで行の文字だけが書き換わったときも見直します。
+    observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['href'] });
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
     window.addEventListener('storage', (event) => {
-        if (event.key !== STORAGE_KEY) return;
-        reloadCache();
+        const job = Object.values(JOBS).find(({ store }) => store.storageKey === event.key);
+        if (job === undefined) return;
+        job.store.reload();
         queueRender();
     });
     document.addEventListener('visibilitychange', () => {
