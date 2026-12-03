@@ -5,7 +5,7 @@ AtCoder の順位表を見やすくする [Tampermonkey](https://www.tampermonke
 | スクリプト | できること | インストール |
 | --- | --- | --- |
 | [atcoder-standings-lang](#atcoder-standings-lang-1) | ユーザー名の横によく使う言語を出します。このコンテストに提出のないユーザーには、代わりに最後に参加したコンテストの日付を出します | [Greasy Fork](https://greasyfork.org/ja/scripts/608791) / [GitHub](https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-lang.user.js) |
-| [atcoder-standings-x-name](#atcoder-standings-x-name) | プロフィールに X（Twitter）の ID を載せているユーザーは、AtCoder のユーザー名の代わりに X の ID（`@…`）を出します | [GitHub](https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-x-name.user.js) |
+| [atcoder-standings-x-name](#atcoder-standings-x-name) | プロフィールに X（Twitter）の ID を載せているユーザーは、AtCoder のユーザー名の代わりに X の ID（`@…`）を出します | [Greasy Fork](https://greasyfork.org/ja/scripts/608792) / [GitHub](https://raw.githubusercontent.com/hal-mat/atcoder-standings-lang/master/src/atcoder-standings-x-name.user.js) |
 
 atcoder-standings-lang は、[uesugi6111 さんのスクリプト](https://github.com/uesugi6111/atcoder-standings-lang)を [iilj さんがユーザースクリプトにしたもの](https://greasyfork.org/ja/scripts/415894)（Greasy Fork、2020.11.12.0）が動かなくなったので、今の [AtCoder Problems](https://kenkoooo.com/atcoder/) の API で動くように直した fork です。
 
